@@ -958,8 +958,12 @@ const categorias = [
   { key: 'monto_otros',      label: 'Otros',      icon: 'document' },
 ];
 
-// Tipo de gasto de cada comprobante: las mismas categorías del desglose del viático.
-const CATEGORIAS_GASTO = categorias.map((c) => ({ value: c.key.replace('monto_', ''), label: c.label }));
+// Tipo de gasto de cada comprobante: las mismas categorías del desglose del viático,
+// más "Reembolso", que no se lista en el informe de comisión.
+const CATEGORIAS_GASTO = [
+  ...categorias.map((c) => ({ value: c.key.replace('monto_', ''), label: c.label })),
+  { value: 'reembolso', label: 'Reembolso' },
+];
 function etiquetaCategoria(v) {
   return CATEGORIAS_GASTO.find((c) => c.value === v)?.label || v;
 }

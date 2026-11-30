@@ -472,8 +472,8 @@ async function solicitarCierre(req, res) {
 const gastoSchema = z.object({
   monto: z.coerce.number().positive(),
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  categoria: z.enum(['vuelos', 'hospedaje', 'alimentos', 'transporte', 'otros'], {
-    errorMap: () => ({ message: 'Selecciona el tipo de gasto (vuelos, hospedaje, alimentos, transporte u otros)' }),
+  categoria: z.enum(['vuelos', 'hospedaje', 'alimentos', 'transporte', 'otros', 'reembolso'], {
+    errorMap: () => ({ message: 'Selecciona el tipo de gasto (vuelos, hospedaje, alimentos, transporte, otros o reembolso)' }),
   }),
   rfc_emisor: z.string().min(12).max(13).optional().or(z.literal('')),
   // Se recortan en vez de rechazar: los CFDI con muchos conceptos rebasan el límite

@@ -33,7 +33,8 @@
     "migrate:gasto-nombre-original": "node src/db/migrate-gasto-nombre-original.js",
     "migrate:gasto-categoria": "node src/db/migrate-gasto-categoria.js",
     "migrate:viatico-informe": "node src/db/migrate-viatico-informe.js",
-    "migrate:viatico-solicitud-cierre": "node src/db/migrate-viatico-solicitud-cierre.js"
+    "migrate:viatico-solicitud-cierre": "node src/db/migrate-viatico-solicitud-cierre.js",
+    "migrate:gasto-reembolso": "node src/db/migrate-gasto-reembolso.js"
   },
   "dependencies": {
     "bcrypt": "^5.1.1",

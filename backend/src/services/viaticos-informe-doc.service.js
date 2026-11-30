@@ -56,7 +56,8 @@ function altoTexto(texto, anchoChars, tamFuente, minimo) {
 
 function construirLibro(v) {
   const inf = v.informe || {};
-  const gastos = [...(v.gastos || [])].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || a.id - b.id);
+  // Los reembolsos no se presentan como renglones del informe (ni suman a lo comprobado).
+  const gastos = (v.gastos || []).filter((g) => g.categoria !== 'reembolso').sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || a.id - b.id);
   const km = (inf.kilometraje || []).filter((r) => r && Object.values(r).some((x) => x !== '' && x !== null && x !== undefined));
 
   const wb = new ExcelJS.Workbook();
