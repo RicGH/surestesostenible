@@ -41,6 +41,8 @@ router.post('/:id/cerrar', requireRole('admin', 'finanzas'), asyncHandler(ctrl.c
 router.post('/:id/solicitar-cierre', requireRole('admin', 'colaborador'), asyncHandler(ctrl.solicitarCierre));
 router.delete('/:id', requireRole('admin'), asyncHandler(ctrl.eliminar));
 router.post('/:id/gastos', requireRole('admin', 'colaborador'), uploadGastos.fields([{ name: 'archivo', maxCount: 1 }, { name: 'xml', maxCount: 1 }]), asyncHandler(ctrl.subirGasto));
+router.put('/:id/gastos/:gastoId', requireRole('admin', 'colaborador'), uploadGastos.fields([{ name: 'archivo', maxCount: 1 }, { name: 'xml', maxCount: 1 }]), asyncHandler(ctrl.editarGasto));
+router.delete('/:id/gastos/:gastoId', requireRole('admin', 'colaborador'), asyncHandler(ctrl.eliminarGasto));
 
 const ajustesCtrl = require('../controllers/viaticos-ajustes.controller');
 router.post('/:id/ajustes', requireRole('admin', 'colaborador'), asyncHandler(ajustesCtrl.crear));

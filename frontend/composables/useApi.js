@@ -51,10 +51,10 @@ export const useApi = () => {
     return { url, mime: blob.type, blob };
   }
 
-  function uploadWithProgress(path, formData, onProgress) {
+  function uploadWithProgress(path, formData, onProgress, method = 'POST') {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', `${config.public.apiBase}${path}`);
+      xhr.open(method, `${config.public.apiBase}${path}`);
       if (auth.token) xhr.setRequestHeader('Authorization', `Bearer ${auth.token}`);
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable && typeof onProgress === 'function') {

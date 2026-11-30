@@ -518,6 +518,53 @@ async function subirGasto(req, res) {
   }
 }
 
+function errorGasto(e) {
+  if (e.code === 'SALDO_INSUFICIENTE') return new HttpError(409, e.message);
+  if (e.code === 'NO_ENCONTRADO') return new HttpError(404, e.message);
+  if (e.code === 'ESTADO') return new HttpError(400, e.message);
+  return e;
+}
+
+// Edita los datos de un comprobante; si vienen archivo y/o XML, reemplazan a los anteriores.
+async function editarGasto(req, res) {
+  const archivoFile = req.files?.archivo?.[0];
+  const xmlFile = req.files?.xml?.[0];
+  const nuevos = [archivoFile, xmlFile].filter(Boolean);
+  const id = Number(req.params.id);
+  const gastoId = Number(req.params.gastoId);
+  try {
+    const data = gastoSchema.parse(req.body);
+    if (xmlFile) {
+      try {
+        const { uuid } = parseCfdi(xmlFile.path);
+        if (uuid) data.folio_fiscal = uuid.toUpperCase();
+      } catch { /* XML sin timbre legible: se conserva el folio capturado */ }
+    }
+    const colaboradorId = req.user.rol === 'colaborador' ? req.user.sub : null;
+    const reemplazados = await service.editarGasto(id, gastoId, colaboradorId, data, {
+      archivo: archivoFile ? `gastos/${archivoFile.filename}` : null,
+      xml: xmlFile ? `gastos/${xmlFile.filename}` : null,
+      nombres: { archivo: nombreOriginal(archivoFile), xml: nombreOriginal(xmlFile) },
+    });
+    reemplazados.forEach(borrarArchivo);
+    res.json({ ok: true });
+  } catch (e) {
+    nuevos.forEach((f) => fs.unlink(f.path, () => {}));
+    throw errorGasto(e);
+  }
+}
+
+async function eliminarGasto(req, res) {
+  const colaboradorId = req.user.rol === 'colaborador' ? req.user.sub : null;
+  try {
+    const archivos = await service.eliminarGasto(Number(req.params.id), Number(req.params.gastoId), colaboradorId);
+    archivos.forEach(borrarArchivo);
+    res.json({ ok: true });
+  } catch (e) {
+    throw errorGasto(e);
+  }
+}
+
 async function subirJustificantes(req, res) {
   const id = Number(req.params.id);
   const archivos = (req.files || []).map((f) => ({
@@ -627,7 +674,7 @@ module.exports = {
   guardarInforme, descargarInformePdf, descargarInformeXlsx,
   crear, listarMios, listarPendientes, listarActivos, listarCerrados,
   listarRechazados, listarTodos, detalle, guardarSharepoint,
-  aprobar, rechazar, editar, duplicar, cerrar, solicitarCierre, eliminar, subirGasto, subirJustificantes, puedoCrear,
+  aprobar, rechazar, editar, duplicar, cerrar, solicitarCierre, eliminar, subirGasto, editarGasto, eliminarGasto, subirJustificantes, puedoCrear,
   listarPorPagar, listarPagosHistorial, pagarSolicitud, descargarComprobantePago,
   descargarGasto, descargarGastoXml, descargarJustificante, descargarJustificanteItem, descargarOficio,
   estadoFirmaOficio, enviarFirmaOficio, descargarOficioFirmado,

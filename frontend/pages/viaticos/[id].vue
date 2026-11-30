@@ -332,7 +332,7 @@
         <span class="text-sm text-ink-500">{{ sol.gastos?.length || 0 }} registro(s)</span>
       </div>
       <table class="table">
-        <thead><tr><th>Comprobante</th><th>Fecha</th><th>Tipo</th><th>Razón social</th><th>RFC</th><th>Concepto</th><th class="text-right">Monto</th></tr></thead>
+        <thead><tr><th>Comprobante</th><th>Fecha</th><th>Tipo</th><th>Razón social</th><th>RFC</th><th>Concepto</th><th class="text-right">Monto</th><th v-if="puedeSubir" class="text-right">Acciones</th></tr></thead>
         <tbody>
           <tr v-for="g in sol.gastos" :key="g.id">
             <td>
@@ -366,8 +366,14 @@
             <td class="font-mono text-xs">{{ g.rfc_emisor || '—' }}</td>
             <td>{{ g.concepto || '—' }}</td>
             <td class="text-right font-medium">${{ Number(g.monto).toFixed(2) }}</td>
+            <td v-if="puedeSubir" class="text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                <IconButton icon="edit" tooltip="Editar / cambiar archivo" variant="primary" @click="abrirEditarGasto(g)" />
+                <IconButton icon="trash" tooltip="Eliminar comprobante" variant="danger" :disabled="eliminandoGasto === g.id" @click="eliminarGasto(g)" />
+              </div>
+            </td>
           </tr>
-          <tr v-if="!sol.gastos?.length"><td colspan="7" class="py-12 text-center text-ink-400">Sin comprobantes</td></tr>
+          <tr v-if="!sol.gastos?.length"><td :colspan="puedeSubir ? 8 : 7" class="py-12 text-center text-ink-400">Sin comprobantes</td></tr>
         </tbody>
       </table>
     </section>
@@ -388,12 +394,12 @@
       @close="visor.abierto = false"
     />
 
-    <Modal v-if="subirModal.abierto" :title="`Subir comprobante · ${sol.folio}`" @close="cerrarSubir">
+    <Modal v-if="subirModal.abierto" :title="`${subirModal.gasto ? 'Editar comprobante' : 'Subir comprobante'} · ${sol.folio}`" @close="cerrarSubir">
       <div class="relative">
         <div v-if="subiendo" class="absolute inset-0 z-10 bg-white/85 backdrop-blur-sm rounded-xl flex flex-col items-center justify-center gap-4 p-6">
           <div class="w-12 h-12 border-4 border-brand-200 border-t-brand-600 rounded-full animate-spin" />
           <div class="text-center space-y-1">
-            <p class="font-semibold text-ink-900">Subiendo comprobante</p>
+            <p class="font-semibold text-ink-900">{{ subirModal.gasto ? 'Guardando cambios' : 'Subiendo comprobante' }}</p>
             <p class="text-xs text-ink-500">No cierres esta ventana</p>
           </div>
           <div class="w-72 max-w-full space-y-1.5">
@@ -405,14 +411,14 @@
         </div>
 
         <div class="flex items-center justify-between mb-4 pb-3 border-b border-ink-100">
-          <p class="text-sm text-ink-600">Registra cada gasto con su archivo</p>
+          <p class="text-sm text-ink-600">{{ subirModal.gasto ? 'Corrige los datos o cambia el archivo' : 'Registra cada gasto con su archivo' }}</p>
           <div class="text-right">
             <p class="text-xs text-ink-500">Saldo disponible</p>
-            <p class="text-lg font-semibold" :class="disponible <= 0 ? 'text-red-600' : 'text-emerald-600'">${{ disponible.toFixed(2) }}</p>
+            <p class="text-lg font-semibold" :class="disponibleModal <= 0 ? 'text-red-600' : 'text-emerald-600'">${{ disponibleModal.toFixed(2) }}</p>
           </div>
         </div>
 
-        <div v-if="disponible <= 0" class="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800 mb-4 flex items-start gap-2">
+        <div v-if="disponibleModal <= 0"class="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800 mb-4 flex items-start gap-2">
           <Icon name="alert" size="w-4 h-4" class="text-amber-600 mt-0.5 shrink-0" />
           <div class="flex-1">
             Sin saldo disponible.
@@ -421,16 +427,16 @@
           </div>
         </div>
 
-        <form id="subir-comprobante-form" class="space-y-4" :class="disponible <= 0 ? 'opacity-50 pointer-events-none' : ''" @submit.prevent="subirGasto">
+        <form id="subir-comprobante-form" class="space-y-4" :class="disponibleModal <= 0 ? 'opacity-50 pointer-events-none' : ''" @submit.prevent="subirGasto">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-medium text-ink-600 mb-1">Monto <span class="text-red-500">*</span></label>
               <div class="relative">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400 text-sm">$</span>
-                <input v-model.number="gasto.monto" type="number" step="0.01" min="0" :max="disponible" required class="input pl-7" :class="excedeSaldo ? 'border-red-400' : ''" placeholder="0.00" />
+                <input v-model.number="gasto.monto" type="number" step="0.01" min="0" required class="input pl-7" :class="excedeSaldo ? 'border-red-400' : ''" placeholder="0.00" />
               </div>
               <p v-if="excedeSaldo" class="text-[11px] text-red-600 mt-1">
-                Excede el saldo disponible (${{ disponible.toFixed(2) }}).
+                Excede el saldo disponible (${{ disponibleModal.toFixed(2) }}).
                 <button type="button" class="font-semibold underline" @click="subirModal.abierto = false; abrirAjuste()">Solicita un ajuste</button>
               </p>
             </div>
@@ -466,32 +472,63 @@
             </div>
           </div>
 
+          <div v-if="subirModal.gasto && (subirModal.gasto.archivo || subirModal.gasto.xml_path)" class="rounded-lg border border-ink-200 bg-ink-50/60 p-3">
+            <p class="text-xs font-medium text-ink-600 mb-2">Archivos actuales <span class="font-normal text-ink-400">· clic para verlos</span></p>
+            <div class="space-y-2">
+              <div v-if="subirModal.gasto.archivo" class="flex items-center gap-3" :class="archivoGasto ? 'opacity-50' : ''">
+                <Thumbnail
+                  :path="`/viaticos/${sol.id}/gastos/${subirModal.gasto.id}/archivo`"
+                  :filename="subirModal.gasto.archivo"
+                  tooltip="Ver comprobante"
+                  @open="verArchivoActual('archivo')"
+                />
+                <div class="min-w-0">
+                  <p class="text-sm text-ink-800 truncate">{{ nombreArchivoGasto(subirModal.gasto) }}</p>
+                  <p class="text-[11px]" :class="archivoGasto ? 'text-amber-600' : 'text-ink-400'">{{ archivoGasto ? 'Se reemplazará por el archivo nuevo' : 'Comprobante (PDF / imagen)' }}</p>
+                </div>
+              </div>
+              <div v-if="subirModal.gasto.xml_path" class="flex items-center gap-3" :class="xmlGasto ? 'opacity-50' : ''">
+                <Thumbnail
+                  :path="`/viaticos/${sol.id}/gastos/${subirModal.gasto.id}/xml`"
+                  :filename="subirModal.gasto.xml_path"
+                  tooltip="Ver XML (CFDI)"
+                  @open="verArchivoActual('xml')"
+                />
+                <div class="min-w-0">
+                  <p class="text-sm text-ink-800 truncate">{{ nombreXmlGasto(subirModal.gasto) }}</p>
+                  <p class="text-[11px]" :class="xmlGasto ? 'text-amber-600' : 'text-ink-400'">{{ xmlGasto ? 'Se reemplazará por el XML nuevo' : 'XML del CFDI' }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <FileDrop
             v-model="archivoGasto"
             accept="image/*,.pdf"
             icon="receipt"
-            label="Archivo del comprobante"
-            hint="PDF, JPG o PNG · arrastra o haz clic para seleccionar"
+            :label="subirModal.gasto?.archivo ? 'Cambiar archivo del comprobante' : 'Archivo del comprobante'"
+            :hint="subirModal.gasto?.archivo ? 'Sube otro PDF, JPG o PNG para reemplazar el actual' : 'PDF, JPG o PNG · arrastra o haz clic para seleccionar'"
           />
 
           <FileDrop
             v-model="xmlGasto"
             accept=".xml,text/xml,application/xml"
             icon="document"
-            label="XML del CFDI (opcional)"
-            hint="Sube el XML de la factura y se llenarán los datos automáticamente"
+            :label="subirModal.gasto?.xml_path ? 'Cambiar XML del CFDI' : 'XML del CFDI (opcional)'"
+            :hint="subirModal.gasto?.xml_path ? 'Sube otro XML para reemplazar el actual' : 'Sube el XML de la factura y se llenarán los datos automáticamente'"
           />
           <p v-if="errorXml" class="text-sm text-red-600 -mt-2">{{ errorXml }}</p>
           <p v-else-if="xmlGasto" class="text-xs text-emerald-600 -mt-2">Datos cargados desde el XML. Revísalos antes de subir.</p>
 
           <p v-if="errorGasto" class="text-sm text-red-600">{{ errorGasto }}</p>
+          <p v-else-if="subirModal.gasto" class="text-xs text-ink-500">Si no subes archivos nuevos se conservan los actuales.</p>
           <p v-else class="text-xs text-ink-500">Sube al menos el comprobante o el XML. El monto descontará del saldo disponible.</p>
         </form>
       </div>
       <template #footer>
         <button class="btn-secondary" :disabled="subiendo" @click="cerrarSubir">Cancelar</button>
-        <button form="subir-comprobante-form" type="submit" class="btn-primary" :disabled="subiendo || (!archivoGasto && !xmlGasto) || !gasto.categoria || disponible <= 0 || excedeSaldo">
-          <Icon name="upload" size="w-4 h-4" /> {{ subiendo ? `Subiendo... ${progreso}%` : 'Subir comprobante' }}
+        <button form="subir-comprobante-form" type="submit" class="btn-primary" :disabled="subiendo || (!subirModal.gasto && !archivoGasto && !xmlGasto) || !gasto.categoria || disponibleModal <= 0 || excedeSaldo">
+          <Icon :name="subirModal.gasto ? 'check' : 'upload'" size="w-4 h-4" /> {{ subiendo ? `${subirModal.gasto ? 'Guardando' : 'Subiendo'}... ${progreso}%` : (subirModal.gasto ? 'Guardar cambios' : 'Subir comprobante') }}
         </button>
       </template>
     </Modal>
@@ -764,7 +801,9 @@ const visor = reactive({ abierto: false, path: '', title: '', subtitle: '', down
 const cerrarModal = reactive({ abierto: false });
 const solicitarCierreModal = reactive({ abierto: false, enviando: false, error: '' });
 const sharepointModal = reactive({ abierto: false, url: '', guardando: false, error: '' });
-const subirModal = reactive({ abierto: false });
+const subirModal = reactive({ abierto: false, gasto: null }); // gasto: comprobante que se edita (null = nuevo)
+const eliminandoGasto = ref(null);
+const { abrir: confirmar } = useConfirm();
 const rechazoModal = reactive({ abierto: false, motivo: '', permiteEdicion: false, enviando: false, error: '' });
 const abonoModal = reactive({ abierto: false, metodo: '', referencia: '', comprobante: null, enviando: false, error: '' });
 const aprobando = ref(false);
@@ -813,12 +852,59 @@ function abrirSubir() {
     return;
   }
   errorGasto.value = '';
+  subirModal.gasto = null;
   subirModal.abierto = true;
+}
+
+function abrirEditarGasto(g) {
+  Object.assign(gasto, {
+    monto: Number(g.monto), fecha: String(g.fecha || '').slice(0, 10), categoria: g.categoria || '',
+    folio_fiscal: g.folio_fiscal || '', rfc_emisor: g.rfc_emisor || '', razon_social: g.razon_social || '',
+    nombre_emisor: g.nombre_emisor || '', concepto: g.concepto || '',
+  });
+  archivoGasto.value = null;
+  xmlGasto.value = null;
+  errorXml.value = '';
+  errorGasto.value = '';
+  subirModal.gasto = g;
+  subirModal.abierto = true;
+}
+
+// Abre en el visor el archivo o XML actual del comprobante que se está editando.
+function verArchivoActual(tipo) {
+  const g = subirModal.gasto;
+  if (!g) return;
+  const esXml = tipo === 'xml';
+  abrirVisor({
+    path: `/viaticos/${sol.value.id}/gastos/${g.id}/${esXml ? 'xml' : 'archivo'}`,
+    title: esXml ? 'XML del CFDI' : 'Comprobante de gasto',
+    subtitle: `${g.nombre_emisor || g.concepto || ''} · $${Number(g.monto).toFixed(2)}`,
+    downloadName: esXml ? nombreXmlGasto(g) : nombreArchivoGasto(g),
+  });
+}
+
+async function eliminarGasto(g) {
+  const ok = await confirmar(
+    `¿Eliminar el comprobante de $${Number(g.monto).toFixed(2)}${g.concepto ? ` (${g.concepto})` : ''}? Se borrarán su archivo y XML, y el monto regresará al saldo disponible.`,
+    { titulo: 'Eliminar comprobante', accion: 'Eliminar' }
+  );
+  if (!ok) return;
+  eliminandoGasto.value = g.id;
+  try {
+    await api.del(`/viaticos/${route.params.id}/gastos/${g.id}`);
+    toast.success('Comprobante eliminado', `Monto $${Number(g.monto).toFixed(2)}`);
+    await cargar();
+  } catch (e) {
+    toast.error('No se pudo eliminar el comprobante', e.message);
+  } finally {
+    eliminandoGasto.value = null;
+  }
 }
 
 function cerrarSubir() {
   if (subiendo.value) return;
   subirModal.abierto = false;
+  subirModal.gasto = null;
   Object.assign(gasto, { monto: 0, fecha: '', categoria: '', folio_fiscal: '', rfc_emisor: '', razon_social: '', nombre_emisor: '', concepto: '' });
   archivoGasto.value = null;
   xmlGasto.value = null;
@@ -986,8 +1072,13 @@ const puedeEditar = computed(() => {
   const s = sol.value;
   return s.estado === 'pendiente' || (s.estado === 'rechazado' && s.permite_edicion);
 });
-const disponible = computed(() => sol.value ? Number(sol.value.monto_total) - Number(sol.value.monto_gastado) : 0);
-const excedeSaldo = computed(() => Number(gasto.monto) > disponible.value + 0.001);
+// Redondeado a centavos: la resta en punto flotante da p. ej. 76.05999999 y el
+// navegador rechazaba un monto de 76.06 por "exceder" el saldo.
+const centavos = (n) => Math.round(n * 100) / 100;
+const disponible = computed(() => sol.value ? centavos(Number(sol.value.monto_total) - Number(sol.value.monto_gastado)) : 0);
+// Al editar, el saldo incluye lo que ya ocupa el comprobante que se corrige.
+const disponibleModal = computed(() => centavos(disponible.value + (subirModal.gasto ? Number(subirModal.gasto.monto) : 0)));
+const excedeSaldo = computed(() => Number(gasto.monto) > disponibleModal.value + 0.001);
 const necesitaAjuste = computed(() => disponible.value <= 0);
 const comprobantesLabel = computed(() => {
   const gastos = sol.value?.gastos || [];
@@ -1201,7 +1292,7 @@ watch(xmlGasto, async (file, anterior) => {
     if (cfdi.concepto) gasto.concepto = recortar(cfdi.concepto, 255);
     if (cfdi.uuid) gasto.folio_fiscal = cfdi.uuid.toUpperCase();
     if (excedeSaldo.value) {
-      toast.error('El total del XML excede el saldo', `Total $${Number(gasto.monto).toFixed(2)} · saldo disponible $${disponible.value.toFixed(2)}. Solicita un ajuste para poder subirlo.`);
+      toast.error('El total del XML excede el saldo', `Total $${Number(gasto.monto).toFixed(2)} · saldo disponible $${disponibleModal.value.toFixed(2)}. Solicita un ajuste para poder subirlo.`);
     } else {
       toast.success('XML leído', 'Se llenaron los datos del comprobante');
     }
@@ -1235,7 +1326,8 @@ async function descargarXml(g) {
 }
 
 async function subirGasto() {
-  if (!archivoGasto.value && !xmlGasto.value) return;
+  const editando = subirModal.gasto;
+  if (!editando && !archivoGasto.value && !xmlGasto.value) return;
   const grande = [archivoGasto.value, xmlGasto.value].find((f) => f && f.size > MAX_BYTES);
   if (grande) {
     const mb = (grande.size / (1024 * 1024)).toFixed(1);
@@ -1256,17 +1348,19 @@ async function subirGasto() {
     if (gasto.nombre_emisor) fd.append('nombre_emisor', gasto.nombre_emisor);
     if (gasto.concepto) fd.append('concepto', gasto.concepto);
     if (gasto.folio_fiscal) fd.append('folio_fiscal', gasto.folio_fiscal.trim());
-    await api.uploadWithProgress(`/viaticos/${route.params.id}/gastos`, fd, (p) => { progreso.value = p; });
-    toast.success('Comprobante subido', `Monto $${Number(gasto.monto).toFixed(2)}`);
+    const ruta = editando ? `/viaticos/${route.params.id}/gastos/${editando.id}` : `/viaticos/${route.params.id}/gastos`;
+    await api.uploadWithProgress(ruta, fd, (p) => { progreso.value = p; }, editando ? 'PUT' : 'POST');
+    toast.success(editando ? 'Comprobante actualizado' : 'Comprobante subido', `Monto $${Number(gasto.monto).toFixed(2)}`);
     Object.assign(gasto, { monto: 0, fecha: '', categoria: '', folio_fiscal: '', rfc_emisor: '', razon_social: '', nombre_emisor: '', concepto: '' });
     archivoGasto.value = null;
     xmlGasto.value = null;
     errorXml.value = '';
     subirModal.abierto = false;
+    subirModal.gasto = null;
     await cargar();
   } catch (e) {
     errorGasto.value = e.message;
-    toast.error('No se pudo subir el comprobante', e.message);
+    toast.error(editando ? 'No se pudo guardar el comprobante' : 'No se pudo subir el comprobante', e.message);
   }
   finally { subiendo.value = false; progreso.value = 0; }
 }

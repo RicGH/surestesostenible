@@ -420,6 +420,89 @@ async function agregarGasto(solicitudId, colaboradorId, data, archivo, xmlPath =
   });
 }
 
+// Bloquea el viático y el comprobante para editarlo o eliminarlo. Mismas reglas
+// que al subir: solo viáticos pagados/en proceso y, si es colaborador, suyos.
+async function bloquearGasto(conn, solicitudId, gastoId, colaboradorId) {
+  const sql = colaboradorId
+    ? 'SELECT id, estado, monto_total, monto_gastado FROM viaticos_solicitudes WHERE id = ? AND colaborador_id = ? AND eliminado = 0 FOR UPDATE'
+    : 'SELECT id, estado, monto_total, monto_gastado FROM viaticos_solicitudes WHERE id = ? AND eliminado = 0 FOR UPDATE';
+  const [solRows] = await conn.execute(sql, colaboradorId ? [solicitudId, colaboradorId] : [solicitudId]);
+  if (!solRows.length) throw Object.assign(new Error('Solicitud no encontrada'), { code: 'NO_ENCONTRADO' });
+  const sol = solRows[0];
+  if (!['pagado', 'en_proceso'].includes(sol.estado)) {
+    throw Object.assign(new Error('Solo se pueden modificar comprobantes de un viático pagado o en proceso'), { code: 'ESTADO' });
+  }
+  const [gRows] = await conn.execute(
+    'SELECT id, monto, archivo, xml_path FROM viaticos_gastos WHERE id = ? AND solicitud_id = ? FOR UPDATE',
+    [gastoId, solicitudId]
+  );
+  if (!gRows.length) throw Object.assign(new Error('Comprobante no encontrado'), { code: 'NO_ENCONTRADO' });
+  return { sol, gasto: gRows[0] };
+}
+
+async function recalcularGastado(conn, solicitudId) {
+  await conn.execute(
+    `UPDATE viaticos_solicitudes
+     SET monto_gastado = COALESCE((SELECT SUM(monto) FROM viaticos_gastos WHERE solicitud_id = ?), 0)
+     WHERE id = ?`,
+    [solicitudId, solicitudId]
+  );
+}
+
+/**
+ * Edita los datos de un comprobante y, opcionalmente, reemplaza su archivo y/o XML.
+ * `nuevos` = { archivo, xml, nombres: { archivo, xml } } (rutas relativas o null).
+ * Devuelve las rutas de los archivos reemplazados, para borrarlos del disco.
+ */
+async function editarGasto(solicitudId, gastoId, colaboradorId, data, nuevos = {}) {
+  return withTx(async (conn) => {
+    const { sol, gasto } = await bloquearGasto(conn, solicitudId, gastoId, colaboradorId);
+
+    // El saldo disponible incluye lo que ya ocupaba este mismo comprobante
+    const disponible = Number(sol.monto_total) - Number(sol.monto_gastado) + Number(gasto.monto);
+    const monto = Number(data.monto);
+    if (monto > disponible + 0.001) {
+      throw Object.assign(
+        new Error(`El monto excede el saldo disponible ($${disponible.toFixed(2)}). Solicita un ajuste si necesitas más presupuesto.`),
+        { code: 'SALDO_INSUFICIENTE' }
+      );
+    }
+
+    const sets = [
+      'monto = ?', 'fecha = ?', 'categoria = ?', 'folio_fiscal = ?',
+      'rfc_emisor = ?', 'razon_social = ?', 'nombre_emisor = ?', 'concepto = ?',
+    ];
+    const params = [
+      monto, data.fecha, data.categoria || null, data.folio_fiscal || null,
+      data.rfc_emisor || null, data.razon_social || null, data.nombre_emisor || null, data.concepto || null,
+    ];
+    const reemplazados = [];
+    if (nuevos.archivo) {
+      sets.push('archivo = ?', 'archivo_nombre_original = ?');
+      params.push(nuevos.archivo, nuevos.nombres?.archivo || null);
+      if (gasto.archivo) reemplazados.push(gasto.archivo);
+    }
+    if (nuevos.xml) {
+      sets.push('xml_path = ?', 'xml_nombre_original = ?');
+      params.push(nuevos.xml, nuevos.nombres?.xml || null);
+      if (gasto.xml_path) reemplazados.push(gasto.xml_path);
+    }
+    await conn.execute(`UPDATE viaticos_gastos SET ${sets.join(', ')} WHERE id = ?`, [...params, gastoId]);
+    await recalcularGastado(conn, solicitudId);
+    return reemplazados;
+  });
+}
+
+/** Elimina un comprobante; devuelve las rutas de sus archivos para borrarlos del disco. */
+async function eliminarGasto(solicitudId, gastoId, colaboradorId) {
+  return withTx(async (conn) => {
+    const { gasto } = await bloquearGasto(conn, solicitudId, gastoId, colaboradorId);
+    await conn.execute('DELETE FROM viaticos_gastos WHERE id = ?', [gastoId]);
+    await recalcularGastado(conn, solicitudId);
+    return [gasto.archivo, gasto.xml_path].filter(Boolean);
+  });
+}
+
 async function eliminarLogico(id, userId) {
   const result = await query(
     'UPDATE viaticos_solicitudes SET eliminado = 1, eliminado_at = NOW(), eliminado_por = ? WHERE id = ? AND eliminado = 0',
@@ -486,7 +569,7 @@ module.exports = {
   crearSolicitud, listarPorColaborador, listarPendientesAdmin,
   listarActivosAdmin, listarCerradosAdmin, listarRechazadosAdmin, listarTodosAdmin,
   getById, actualizarSharepoint,
-  aprobar, rechazar, editarSolicitud, editarSolicitudAdmin, cerrarViaje, solicitarCierre, agregarGasto, agregarJustificantes, duplicar,
+  aprobar, rechazar, editarSolicitud, editarSolicitudAdmin, cerrarViaje, solicitarCierre, agregarGasto, editarGasto, eliminarGasto, agregarJustificantes, duplicar,
   eliminarLogico, eliminarFisico, getArchivos,
   getActivaDeColaborador, getAbiertosDeColaborador,
   LIMITE_VIATICOS_ABIERTOS,
