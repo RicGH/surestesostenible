@@ -264,7 +264,13 @@ async function getById(id, colaboradorId = null, { incluirEliminados = false } =
   if (!listaJustificantes.length && solicitud.justificante_path) {
     listaJustificantes = [{ id: null, archivo: solicitud.justificante_path, nombre_original: null, legacy: true }];
   }
-  return { ...solicitud, gastos, pago, ajustes, justificantes: listaJustificantes, informe };
+  // Lo que realmente se le depositó al colaborador: el pago de la solicitud más los
+  // ajustes pagados. Puede diferir de monto_total si el importe se editó después del
+  // depósito. Sin pago registrado (viáticos antiguos) se usa monto_total.
+  const monto_depositado = pago
+    ? Number(pago.monto || 0) + ajustes.filter((a) => a.estado === 'pagado').reduce((t, a) => t + Number(a.monto_total || 0), 0)
+    : Number(solicitud.monto_total || 0);
+  return { ...solicitud, gastos, pago, ajustes, justificantes: listaJustificantes, informe, monto_depositado };
 }
 
 async function actualizarSharepoint(id, url) {

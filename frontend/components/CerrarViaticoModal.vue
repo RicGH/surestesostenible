@@ -25,26 +25,6 @@
         </div>
       </div>
 
-      <div>
-        <p class="font-medium text-ink-900 mb-2">Datos del informe de comisión</p>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-ink-600 mb-1">Ret ISR <span class="text-red-500">*</span></label>
-            <div class="relative">
-              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400">$</span>
-              <input v-model="form.ret_isr" type="number" step="0.01" min="0" required class="input pl-7" placeholder="0.00" />
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-ink-600 mb-1">Monto total <span class="text-red-500">*</span></label>
-            <div class="relative">
-              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400">$</span>
-              <input v-model="form.monto_total" type="number" step="0.01" min="0" required class="input pl-7" placeholder="0.00" />
-            </div>
-          </div>
-        </div>
-      </div>
-
       <div v-if="!yaFirmado" class="rounded-lg border border-brand-100 bg-brand-50/40 p-3 space-y-3">
         <div class="flex items-start gap-2">
           <Icon name="send" size="w-4 h-4" class="text-brand-600 mt-0.5 shrink-0" />
@@ -90,8 +70,8 @@
 </template>
 
 <script setup>
-// Cierre del viático (administración o finanzas): pide Ret ISR y Monto total del
-// informe de comisión y los correos de los firmantes; al confirmar, el backend
+// Cierre del viático (administración o finanzas): pide los correos de los
+// firmantes; al confirmar, el backend
 // cierra el viático y envía el oficio + el informe a firma en un solo enlace.
 const props = defineProps({
   // { id, folio, monto_total, monto_gastado, informe? }
@@ -117,8 +97,6 @@ const error = ref('');
 const yaFirmado = ref(false);
 const sugeridos = reactive({ autoriza: { nombre: '', email: '' }, recibe: { nombre: '', email: '' } });
 const form = reactive({
-  ret_isr: props.viatico.informe?.ret_isr ?? '',
-  monto_total: props.viatico.informe?.monto_total ?? '',
   correos: { autoriza: '', recibe: '' },
 });
 
@@ -147,8 +125,6 @@ async function confirmar() {
   cerrando.value = true;
   try {
     const res = await api.post(`/viaticos/${props.viatico.id}/cerrar`, {
-      ret_isr: form.ret_isr,
-      monto_total: form.monto_total,
       autoriza_email: form.correos.autoriza,
       recibe_email: form.correos.recibe,
     });

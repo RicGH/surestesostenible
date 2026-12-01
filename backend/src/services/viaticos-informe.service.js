@@ -14,7 +14,7 @@ async function obtener(solicitudId) {
   const row = await queryOne(
     `SELECT s.motivo AS objetivo, i.fecha_presentacion, i.nota, i.resumen, i.usa_vehiculo,
             i.vehiculo_marca, i.vehiculo_submarca, i.vehiculo_modelo, i.vehiculo_placa,
-            i.kilometraje, i.ret_isr, i.monto_total, i.updated_at
+            i.kilometraje, i.updated_at
      FROM viaticos_informe i
      JOIN viaticos_solicitudes s ON s.id = i.solicitud_id
      WHERE i.solicitud_id = ?`,
@@ -24,25 +24,20 @@ async function obtener(solicitudId) {
   return { ...row, usa_vehiculo: !!row.usa_vehiculo, kilometraje: parseKilometraje(row.kilometraje) };
 }
 
-// Campos que captura el colaborador (o administración en su nombre)
-const CAMPOS_COLABORADOR = [
+// Campos que captura el colaborador (o administración en su nombre).
+// Ret ISR y Monto total ya no se capturan: en el Excel/PDF quedan vacíos.
+const CAMPOS = [
   'objetivo', 'fecha_presentacion', 'nota', 'resumen', 'usa_vehiculo',
   'vehiculo_marca', 'vehiculo_submarca', 'vehiculo_modelo', 'vehiculo_placa', 'kilometraje',
 ];
-// Campos que solo llena administración
-const CAMPOS_ADMIN = ['ret_isr', 'monto_total'];
 
-/**
- * Crea o actualiza el informe. Solo se escriben los campos presentes en `data`;
- * `ret_isr` y `monto_total` únicamente si `esAdmin`.
- */
-async function guardar(solicitudId, data, userId, { esAdmin = false } = {}) {
+/** Crea o actualiza el informe. Solo se escriben los campos presentes en `data`. */
+async function guardar(solicitudId, data, userId) {
   // Objetivo de la salida = motivo del viático
   if (typeof data.objetivo === 'string' && data.objetivo.trim()) {
     await query('UPDATE viaticos_solicitudes SET motivo = ? WHERE id = ?', [data.objetivo.trim(), solicitudId]);
   }
-  const permitidos = esAdmin ? [...CAMPOS_COLABORADOR, ...CAMPOS_ADMIN] : CAMPOS_COLABORADOR;
-  const campos = permitidos.filter((c) => data[c] !== undefined);
+  const campos = CAMPOS.filter((c) => data[c] !== undefined);
   const valores = campos.map((c) => {
     if (c === 'kilometraje') return JSON.stringify(data.kilometraje || []);
     if (c === 'usa_vehiculo') return data.usa_vehiculo ? 1 : 0;

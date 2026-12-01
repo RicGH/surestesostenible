@@ -48,7 +48,7 @@ function buildDatos(v, user) {
     area: '',
     clabe: esTarjeta ? '' : numero,
     tarjeta: esTarjeta ? numero : '',
-    cantidad: money(v.monto_total),
+    cantidad: money(v.monto_depositado ?? v.monto_total), // lo depositado, no el importe final
     banco: v.banco || (user && user.banco) || '',
     destino: v.destino || '',
     inicio: fecha(v.fecha_inicio),

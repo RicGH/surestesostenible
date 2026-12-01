@@ -348,16 +348,7 @@ async function duplicar(req, res) {
   res.status(201).json(result);
 }
 
-// Monto obligatorio (>= 0) que captura administración/finanzas al cerrar
-const montoRequerido = (etiqueta) => z.preprocess(
-  (v) => (v === '' || v === null || v === undefined ? undefined : Number(v)),
-  z.number({ required_error: `Captura ${etiqueta}`, invalid_type_error: `${etiqueta} debe ser un número` })
-    .nonnegative(`${etiqueta} no puede ser negativo`),
-);
-
 const cierreSchema = z.object({
-  ret_isr: montoRequerido('la retención de ISR'),
-  monto_total: montoRequerido('el monto total'),
   autoriza_email: z.string().max(200).optional(),
   recibe_email: z.string().max(200).optional(),
 });
@@ -366,9 +357,8 @@ const ESTADOS_CERRABLES = ['aprobado', 'pagado', 'en_proceso'];
 
 /**
  * Cierre del viático (administración o finanzas):
- *  1. Se capturan Ret ISR y Monto total del informe de comisión.
- *  2. Se cierra el viático.
- *  3. Se envían a firma, en un solo enlace, el oficio de comisión y el informe
+ *  1. Se cierra el viático.
+ *  2. Se envían a firma, en un solo enlace, el oficio de comisión y el informe
  *     de comisión con gastos y bitácoras (Autoriza → Recibe).
  * Si el envío falla (p. ej. el correo) el viático queda cerrado y se puede
  * reenviar desde "Documentos de viáticos".
@@ -400,7 +390,6 @@ async function cerrar(req, res) {
     }
   }
 
-  await informeService.guardar(id, { ret_isr: body.ret_isr, monto_total: body.monto_total }, req.user.sub, { esAdmin: true });
   try {
     await service.cerrarViaje(id, req.user.sub);
   } catch (e) {
@@ -629,9 +618,6 @@ const informeSchema = z.object({
     litros: numOpcional,
     monto: numOpcional,
   })).max(50).optional(),
-  // Solo administración
-  ret_isr: numOpcional,
-  monto_total: numOpcional,
 });
 
 /** Verifica acceso al viático; el colaborador solo al suyo. */
@@ -650,7 +636,7 @@ async function guardarInforme(req, res) {
     throw new HttpError(400, 'El viático ya está cerrado; el informe no se puede modificar');
   }
   const data = informeSchema.parse(req.body);
-  const informe = await informeService.guardar(sol.id, data, req.user.sub, { esAdmin });
+  const informe = await informeService.guardar(sol.id, data, req.user.sub);
   res.json(informe);
 }
 

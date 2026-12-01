@@ -52,9 +52,9 @@
         </p>
         <p v-else class="mt-1 text-ink-400 italic">No aplica (sin vehículo)</p>
       </div>
-      <div class="md:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-ink-100">
+      <div class="md:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-3 pt-3 border-t border-ink-100">
         <div>
-          <p class="text-xs text-ink-500">Monto solicitado</p>
+          <p class="text-xs text-ink-500">Viáticos depositados</p>
           <p class="font-semibold text-ink-900">{{ dinero(solicitado) }}</p>
         </div>
         <div>
@@ -64,13 +64,6 @@
         <div>
           <p class="text-xs text-ink-500">Diferencia por depositar o pagar</p>
           <p class="font-semibold" :class="solicitado - comprobado < 0 ? 'text-red-600' : 'text-ink-900'">{{ dinero(solicitado - comprobado) }}</p>
-        </div>
-        <div>
-          <p class="text-xs text-ink-500">Ret. ISR / Monto total</p>
-          <p class="font-semibold text-ink-900">
-            {{ inf?.ret_isr != null ? dinero(inf.ret_isr) : '—' }} / {{ inf?.monto_total != null ? dinero(inf.monto_total) : '—' }}
-          </p>
-          <p class="text-[11px] text-ink-400">Los llena administración</p>
         </div>
       </div>
     </div>
@@ -210,7 +203,8 @@ const api = useApi();
 const toast = useToast();
 
 const inf = computed(() => props.sol.informe || null);
-const solicitado = computed(() => Number(props.sol.monto_total || 0));
+// Lo depositado (anticipo + ajustes pagados): coincide con "Viáticos recibidos" del informe.
+const solicitado = computed(() => Number(props.sol.monto_depositado ?? props.sol.monto_total ?? 0));
 const comprobado = computed(() => (props.sol.gastos || []).reduce((t, g) => t + Number(g.monto || 0), 0));
 
 const faltantes = computed(() => {

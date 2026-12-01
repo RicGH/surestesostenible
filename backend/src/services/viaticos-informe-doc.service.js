@@ -180,9 +180,9 @@ function construirLibro(v) {
   const ultimaGasto = fila - 1;
 
   const comprobado = gastos.reduce((t, g) => t + Number(g.monto || 0), 0);
-  const solicitado = Number(v.monto_total || 0);
-  const retIsr = num(inf.ret_isr);
-  const montoTotal = num(inf.monto_total);
+  // Lo depositado (anticipo + ajustes pagados), no el importe final editado.
+  const solicitado = Number(v.monto_depositado ?? v.monto_total ?? 0);
+  // Ret ISR y Monto total se dejan vacíos: los llena a mano administración si aplica.
 
   const fComprobado = fila;
   alto(fila, 16);
@@ -192,7 +192,7 @@ function construirLibro(v) {
 
   alto(fila, 16);
   celda(`G${fila}:H${fila}`, 'Ret ISR', { bold: true });
-  celda(`I${fila}`, retIsr, { fmt: MONEDA, h: 'right' });
+  celda(`I${fila}`, null, { fmt: MONEDA, h: 'right' });
   fila++;
 
   const fSolicitado = fila;
@@ -200,7 +200,7 @@ function construirLibro(v) {
   celda(`A${fila}:C${fila}`, 'Viáticos recibidos previos a la salida:', { bold: true, h: 'right', border: false });
   celda(`D${fila}:E${fila}`, solicitado, { bold: true, fmt: MONEDA, h: 'right', border: { bottom: fino } });
   celda(`G${fila}:H${fila}`, 'Monto total', { bold: true });
-  celda(`I${fila}`, montoTotal, { fmt: MONEDA, h: 'right' });
+  celda(`I${fila}`, null, { fmt: MONEDA, h: 'right' });
   fila++;
 
   alto(fila, 16);
